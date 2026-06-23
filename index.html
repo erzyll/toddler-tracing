@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Trace Your Name!</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #f7f9fc;
+            font-family: 'Century Gothic', 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .setup-area {
+            margin-bottom: 15px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            background: white;
+            padding: 12px 25px;
+            border-radius: 50px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label {
+            font-weight: bold;
+            color: #555;
+        }
+
+        input[type="text"] {
+            padding: 8px 15px;
+            font-size: 1.1rem;
+            border: 2px solid #b0bec5;
+            border-radius: 20px;
+            outline: none;
+            width: 150px;
+            text-align: center;
+            /* Removed the text-transform uppercase requirement */
+        }
+
+        input[type="range"] {
+            cursor: pointer;
+            width: 120px;
+        }
+
+        #thickness-value {
+            font-weight: bold;
+            color: #ff4081;
+            min-width: 25px;
+        }
+
+        #canvas-container {
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border-radius: 20px;
+            background: white;
+            overflow: hidden;
+        }
+
+        /* Faint dotted name guide */
+        #text-guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 140px; 
+            font-weight: bold;
+            color: rgba(0, 0, 0, 0.05);
+            letter-spacing: 8px;
+            pointer-events: none;
+            white-space: nowrap;
+            /* Creates the tracer outline effect */
+            -webkit-text-stroke: 4px #b0bec5;
+            -webkit-text-fill-color: transparent;
+            transition: font-size 0.2s; 
+        }
+
+        canvas {
+            display: block;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .buttons {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.1s;
+        }
+
+        .btn-update { background-color: #4caf50; }
+        .btn-clear { background-color: #ff4081; }
+
+        button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Control Dashboard -->
+    <div class="setup-area">
+        <div class="control-group">
+            <label for="nameInput">Type Name:</label>
+            <!-- Default changed to title-case "Alex" to show it works -->
+            <input type="text" id="nameInput" value="Alex" maxlength="12">
+            <button class="btn-update" onclick="updateName()">Change Name ✨</button>
+        </div>
+        
+        <div class="control-group" style="border-left: 2px solid #eee; padding-left: 20px;">
+            <label for="thicknessSlider">Thickness:</label>
+            <input type="range" id="thicknessSlider" min="5" max="60" value="25" oninput="updateThickness(this.value)">
+            <span id="thickness-value">25</span>
+        </div>
+    </div>
+
+    <!-- Tracing Board -->
+    <div id="canvas-container">
+        <div id="text-guide">Alex</div>
+        <canvas id="paintCanvas" width="800" height="400"></canvas>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="buttons">
+        <button class="btn-clear" onclick="clearCanvas()">Clear Board 🧼</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('paintCanvas');
+        const ctx = canvas.getContext('2d');
+        const textGuide = document.getElementById('text-guide');
+        const nameInput = document.getElementById('nameInput');
+        const thicknessSlider = document.getElementById('thicknessSlider');
+        const thicknessValue = document.getElementById('thickness-value');
+        
+        let isDrawing = false;
+        let hue = 0; 
+
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = thicknessSlider.value; 
+
+        function updateThickness(val) {
+            ctx.lineWidth = val;
+            thicknessValue.innerText = val;
+        }
+
+        // Updated function that keeps your exact letter casings
+        function updateName() {
+            let newName = nameInput.value.trim(); // Removed .toUpperCase()
+            
+            if (newName === "") {
+                newName = "Alex";
+            }
+            
+            textGuide.innerText = newName;
+            
+            // Font Scaling adjustment for longer mixed-case names
+            if (newName.length > 8) {
+                textGuide.style.fontSize = "75px";
+            } else if (newName.length > 5) {
+                textGuide.style.fontSize = "105px";
+            } else {
+                textGuide.style.fontSize = "140px";
+            }
+            
+            clearCanvas(); 
+        }
+
+        nameInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                updateName();
+            }
+        });
+
+        // Drawing Logic
+        function startDrawing(e) {
+            isDrawing = true;
+            draw(e); 
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+            ctx.beginPath(); 
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            ctx.strokeStyle = `hsl(${hue}, 100%, 60%)`;
+            hue = (hue + 2) % 360; 
+
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        // Controls
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', stopDrawing);
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    </script>
+
+</body>
+</html>
